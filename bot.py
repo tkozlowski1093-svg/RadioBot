@@ -25,7 +25,7 @@ async def graj(ctx):
         'options': '-vn'
     }
 
-    url_radia = "https://rs6-krk2-cyfronet.rmfstream.pl/RMFFM48"
+    url_radia = "http://s4.radioparty.pl:8000/"
 
     if not voice_client.is_playing():
         source = discord.FFmpegPCMAudio(url_radia, **FFMPEG_OPTIONS)
