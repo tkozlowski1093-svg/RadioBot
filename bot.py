@@ -11,8 +11,7 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 
 @bot.event
 async def on_ready():
-    ffmpeg_path = shutil.which("ffmpeg")
-    print(f'Zalogowano jako {bot.user} | FFmpeg: {ffmpeg_path}')
+    print(f'Zalogowano jako {bot.user} | FFmpeg: {shutil.which("ffmpeg")}')
 
 @bot.command()
 async def graj(ctx):
@@ -20,13 +19,22 @@ async def graj(ctx):
         await ctx.send("Musisz być na kanale głosowym, abym mógł dołączyć!")
         return
 
-    # 1. Sprawdź czy FFmpeg w ogóle istnieje na serwerze
     if not shutil.which("ffmpeg"):
-        await ctx.send("❌ BŁĄD: Na serwerze Railway nie ma zainstalowanego programu `ffmpeg`!")
+        await ctx.send("❌ BŁĄD: Na serwerze Railway nie ma zainstalowanego `ffmpeg`!")
         return
         
     channel = ctx.author.voice.channel
-    voice_client = ctx.voice_client or await channel.connect(timeout=60.0, reconnect=True)
+    voice_client = ctx.voice_client
+
+    if not voice_client:
+        try:
+            voice_client = await channel.connect(timeout=60.0, reconnect=True)
+        except asyncio.TimeoutError:
+            await asyncio.sleep(10)
+            voice_client = ctx.voice_client
+            if not voice_client:
+                await ctx.send("⏳ Discord chwilowo blokuje połączenie głosowe (rate-limit). Odczekaj 2 minuty lub zmień region kanału głosowego.")
+                return
 
     FFMPEG_OPTIONS = {
         'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -headers "User-Agent: Mozilla/5.0\r\n"',
@@ -37,9 +45,7 @@ async def graj(ctx):
     
     def po_zakonczeniu(blad):
         if blad:
-            bot.loop.create_task(ctx.send(f"⚠️ Błąd FFmpeg podczas grania: `{blad}`"))
-        else:
-            bot.loop.create_task(ctx.send("ℹ️ Strumień zakończył działanie (serwer radia zamknął połączenie)."))
+            bot.loop.create_task(ctx.send(f"⚠️ Błąd FFmpeg: `{blad}`"))
 
     if not voice_client.is_playing():
         source = discord.FFmpegPCMAudio(url_radia, **FFMPEG_OPTIONS)
