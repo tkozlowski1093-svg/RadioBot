@@ -11,7 +11,47 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 
 @bot.event
 async def on_ready():
-    print(f'Zalogowano jako {bot.user} | FFmpeg: {shutil.which("ffmpeg")}')
+    ffmpeg_path = shutil.which("ffmpeg") or "BRAK!"
+    try:
+        import davey
+        dave_status = f"ZAINSTALOWANY ({getattr(davey, '__version__', 'OK')})"
+    except ImportError:
+        dave_status = "BRAK BIBLIOTEKI DAVEY!"
+    print(f'Zalogowano jako {bot.user} | discord.py: {discord.__version__} | DAVE: {dave_status} | FFmpeg: {ffmpeg_path}')
+
+@bot.command()
+async def test(ctx):
+    if not ctx.author.voice:
+        await ctx.send("Wejdź najpierw na kanał głosowy!")
+        return
+
+    if not shutil.which("ffmpeg"):
+        await ctx.send("❌ BŁĄD: Na serwerze Railway nie ma zainstalowanego `ffmpeg`!")
+        return
+
+    channel = ctx.author.voice.channel
+    voice_client = ctx.voice_client
+
+    if not voice_client:
+        try:
+            voice_client = await channel.connect(timeout=60.0, reconnect=True)
+        except asyncio.TimeoutError:
+            await asyncio.sleep(10)
+            voice_client = ctx.voice_client
+            if not voice_client:
+                await ctx.send("⏳ Discord chwilowo blokuje połączenie głosowe. Spróbuj ponownie za chwilę.")
+                return
+
+    if not voice_client.is_playing():
+        source = discord.FFmpegPCMAudio(
+            "sine=frequency=440:duration=5",
+            before_options="-f lavfi",
+            options="-vn"
+        )
+        voice_client.play(source)
+        await ctx.send("🔊 Puszczam 5-sekundowy sygnał testowy (440 Hz)!")
+    else:
+        await ctx.send("Już coś gram! Wpisz najpierw `!stop`.")
 
 @bot.command()
 async def graj(ctx):
@@ -33,7 +73,7 @@ async def graj(ctx):
             await asyncio.sleep(10)
             voice_client = ctx.voice_client
             if not voice_client:
-                await ctx.send("⏳ Discord chwilowo blokuje połączenie głosowe (rate-limit). Odczekaj 2 minuty lub zmień region kanału głosowego.")
+                await ctx.send("⏳ Discord chwilowo blokuje połączenie głosowe. Spróbuj ponownie za chwilę.")
                 return
 
     FFMPEG_OPTIONS = {
@@ -41,7 +81,7 @@ async def graj(ctx):
         'options': '-vn'
     }
     
-    url_radia = "https://stream.rcs.revma.com/ypqt40u0x1zuv"
+    url_radia = "http://s2.radioparty.pl:7000/stream"
     
     def po_zakonczeniu(blad):
         if blad:
@@ -52,7 +92,7 @@ async def graj(ctx):
         voice_client.play(source, after=po_zakonczeniu)
         await ctx.send("📻 Odtwarzam Radio Party GEJUCHYY!")
     else:
-        await ctx.send("Już coś gram!")
+        await ctx.send("Już coś gram! Wpisz najpierw `!stop`.")
 
 @bot.command()
 async def stop(ctx):
