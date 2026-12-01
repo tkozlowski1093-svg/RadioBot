@@ -30,7 +30,7 @@ async def graj(ctx):
     }
     
     # Stały, bezpośredni link do strumienia MP3 Open FM (np. stacja Impreza)
-    url_radia = "https://s2.radioparty.pl:7000/stream?type=http&nocache=1"
+    url_radia = "http://s2.radioparty.pl:7000/stream?type=http&nocache=1"
     if not voice_client.is_playing():
         source = discord.FFmpegPCMAudio(url_radia, **FFMPEG_OPTIONS)
         voice_client.play(source)
