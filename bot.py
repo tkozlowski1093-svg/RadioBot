@@ -41,7 +41,7 @@ async def graj(ctx):
         'options': '-vn'
     }
     
-    url_radia = "http://s2.radioparty.pl:7000/stream"
+    url_radia = "https://stream.rcs.revma.com/ypqt40u0x1zuv"
     
     def po_zakonczeniu(blad):
         if blad:
