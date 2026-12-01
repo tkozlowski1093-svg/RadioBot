@@ -14,29 +14,6 @@ async def on_ready():
     print(f'Zalogowano jako {bot.user}', flush=True)
 
 @bot.command()
-async def diag(ctx):
-    ffmpeg_ok = bool(shutil.which("ffmpeg"))
-    opus_ok = discord.opus.is_loaded()
-    try:
-        import davey
-        dave_info = f"TAK ({getattr(davey, '__version__', 'OK')})"
-    except ImportError:
-        dave_info = "NIE (BRAK PACZKI DAVEY!)"
-
-    vc_dave = "Brak połączenia głosowego"
-    if ctx.voice_client:
-        vc_dave = f"Połączony | Protocol/Mode: {getattr(ctx.voice_client, 'mode', 'nieznany')}"
-
-    await ctx.send(
-        f"**Diagnostyka bota:**\n"
-        f"• `discord.py`: `{discord.__version__}`\n"
-        f"• `davey` (E2EE DAVE): `{dave_info}`\n"
-        f"• `FFmpeg`: `{ffmpeg_ok}`\n"
-        f"• `libopus`: `{opus_ok}`\n"
-        f"• Status voice: `{vc_dave}`"
-    )
-
-@bot.command()
 async def test(ctx):
     if not ctx.author.voice:
         await ctx.send("Wejdź najpierw na kanał głosowy!")
@@ -46,13 +23,14 @@ async def test(ctx):
     voice_client = ctx.voice_client or await channel.connect(timeout=60.0, reconnect=True)
 
     if not voice_client.is_playing():
-        source = discord.FFmpegPCMAudio(
+        source = discord.FFmpegOpusAudio(
             "sine=frequency=440:duration=5",
             before_options="-f lavfi",
-            options="-vn"
+            options="-vn",
+            bitrate=128
         )
         voice_client.play(source)
-        await ctx.send("🔊 Test 440 Hz uruchomiony!")
+        await ctx.send("🔊 Test 440 Hz (FFmpegOpusAudio)!")
     else:
         await ctx.send("Już coś gram! Wpisz `!stop`.")
 
@@ -67,19 +45,20 @@ async def graj(ctx):
 
     FFMPEG_OPTIONS = {
         'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -headers "User-Agent: Mozilla/5.0\r\n"',
-        'options': '-vn'
+        'options': '-vn',
+        'bitrate': 128
     }
 
-    url_radia = "https://stream.rcs.revma.com/ypqt40u0x1zuv"
+    url_radia = "http://s2.radioparty.pl:7000/stream"
 
     def po_zakonczeniu(blad):
         if blad:
             bot.loop.create_task(ctx.send(f"⚠️ Błąd FFmpeg: `{blad}`"))
 
     if not voice_client.is_playing():
-        source = discord.FFmpegPCMAudio(url_radia, **FFMPEG_OPTIONS)
+        source = discord.FFmpegOpusAudio(url_radia, **FFMPEG_OPTIONS)
         voice_client.play(source, after=po_zakonczeniu)
-        await ctx.send("📻 Odtwarzam strumień testowy radia!")
+        await ctx.send("📻 Odtwarzam Radio Party GEJUCHYY!")
     else:
         await ctx.send("Już coś gram! Wpisz `!stop`.")
 
