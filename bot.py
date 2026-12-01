@@ -11,13 +11,30 @@ bot = commands.Bot(command_prefix='!', intents=intents)
 
 @bot.event
 async def on_ready():
-    ffmpeg_path = shutil.which("ffmpeg") or "BRAK!"
+    print(f'Zalogowano jako {bot.user}', flush=True)
+
+@bot.command()
+async def diag(ctx):
+    ffmpeg_ok = bool(shutil.which("ffmpeg"))
+    opus_ok = discord.opus.is_loaded()
     try:
         import davey
-        dave_status = f"ZAINSTALOWANY ({getattr(davey, '__version__', 'OK')})"
+        dave_info = f"TAK ({getattr(davey, '__version__', 'OK')})"
     except ImportError:
-        dave_status = "BRAK BIBLIOTEKI DAVEY!"
-    print(f'Zalogowano jako {bot.user} | discord.py: {discord.__version__} | DAVE: {dave_status} | FFmpeg: {ffmpeg_path}')
+        dave_info = "NIE (BRAK PACZKI DAVEY!)"
+
+    vc_dave = "Brak połączenia głosowego"
+    if ctx.voice_client:
+        vc_dave = f"Połączony | Protocol/Mode: {getattr(ctx.voice_client, 'mode', 'nieznany')}"
+
+    await ctx.send(
+        f"**Diagnostyka bota:**\n"
+        f"• `discord.py`: `{discord.__version__}`\n"
+        f"• `davey` (E2EE DAVE): `{dave_info}`\n"
+        f"• `FFmpeg`: `{ffmpeg_ok}`\n"
+        f"• `libopus`: `{opus_ok}`\n"
+        f"• Status voice: `{vc_dave}`"
+    )
 
 @bot.command()
 async def test(ctx):
@@ -25,22 +42,8 @@ async def test(ctx):
         await ctx.send("Wejdź najpierw na kanał głosowy!")
         return
 
-    if not shutil.which("ffmpeg"):
-        await ctx.send("❌ BŁĄD: Na serwerze Railway nie ma zainstalowanego `ffmpeg`!")
-        return
-
     channel = ctx.author.voice.channel
-    voice_client = ctx.voice_client
-
-    if not voice_client:
-        try:
-            voice_client = await channel.connect(timeout=60.0, reconnect=True)
-        except asyncio.TimeoutError:
-            await asyncio.sleep(10)
-            voice_client = ctx.voice_client
-            if not voice_client:
-                await ctx.send("⏳ Discord chwilowo blokuje połączenie głosowe. Spróbuj ponownie za chwilę.")
-                return
+    voice_client = ctx.voice_client or await channel.connect(timeout=60.0, reconnect=True)
 
     if not voice_client.is_playing():
         source = discord.FFmpegPCMAudio(
@@ -49,9 +52,9 @@ async def test(ctx):
             options="-vn"
         )
         voice_client.play(source)
-        await ctx.send("🔊 Puszczam 5-sekundowy sygnał testowy (440 Hz)!")
+        await ctx.send("🔊 Test 440 Hz uruchomiony!")
     else:
-        await ctx.send("Już coś gram! Wpisz najpierw `!stop`.")
+        await ctx.send("Już coś gram! Wpisz `!stop`.")
 
 @bot.command()
 async def graj(ctx):
@@ -59,30 +62,16 @@ async def graj(ctx):
         await ctx.send("Musisz być na kanale głosowym, abym mógł dołączyć!")
         return
 
-    if not shutil.which("ffmpeg"):
-        await ctx.send("❌ BŁĄD: Na serwerze Railway nie ma zainstalowanego `ffmpeg`!")
-        return
-        
     channel = ctx.author.voice.channel
-    voice_client = ctx.voice_client
-
-    if not voice_client:
-        try:
-            voice_client = await channel.connect(timeout=60.0, reconnect=True)
-        except asyncio.TimeoutError:
-            await asyncio.sleep(10)
-            voice_client = ctx.voice_client
-            if not voice_client:
-                await ctx.send("⏳ Discord chwilowo blokuje połączenie głosowe. Spróbuj ponownie za chwilę.")
-                return
+    voice_client = ctx.voice_client or await channel.connect(timeout=60.0, reconnect=True)
 
     FFMPEG_OPTIONS = {
         'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -headers "User-Agent: Mozilla/5.0\r\n"',
         'options': '-vn'
     }
-    
-    url_radia = "http://s2.radioparty.pl:7000/stream"
-    
+
+    url_radia = "https://stream.rcs.revma.com/ypqt40u0x1zuv"
+
     def po_zakonczeniu(blad):
         if blad:
             bot.loop.create_task(ctx.send(f"⚠️ Błąd FFmpeg: `{blad}`"))
@@ -90,21 +79,18 @@ async def graj(ctx):
     if not voice_client.is_playing():
         source = discord.FFmpegPCMAudio(url_radia, **FFMPEG_OPTIONS)
         voice_client.play(source, after=po_zakonczeniu)
-        await ctx.send("📻 Odtwarzam Radio Party GEJUCHYY!")
+        await ctx.send("📻 Odtwarzam strumień testowy radia!")
     else:
-        await ctx.send("Już coś gram! Wpisz najpierw `!stop`.")
+        await ctx.send("Już coś gram! Wpisz `!stop`.")
 
 @bot.command()
 async def stop(ctx):
     if ctx.voice_client:
         await ctx.voice_client.disconnect(force=True)
-        await ctx.send("Wyszedłem z kanału. Cisza w eterze!")
+        await ctx.send("Wyszedłem z kanału.")
     else:
-        await ctx.send("Nie ma mnie na żadnym kanale!")
+        await ctx.send("Nie ma mnie na kanale!")
 
-TOKEN = os.environ.get("DISCORD_TOKEN") 
-
+TOKEN = os.environ.get("DISCORD_TOKEN")
 if TOKEN:
     bot.run(TOKEN)
-else:
-    print("BŁĄD: Nie znaleziono zmiennej DISCORD_TOKEN!")
