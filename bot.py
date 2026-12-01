@@ -1,5 +1,6 @@
 import discord
 from discord.ext import commands
+import asyncio
 import os
 
 intents = discord.Intents.default()
@@ -19,15 +20,18 @@ async def graj(ctx):
         
     channel = ctx.author.voice.channel
     
-    # Jeśli bot był już połączony lub połączenie zawisło, rozłącz i połącz na czysto
-    if ctx.voice_client:
-        if ctx.voice_client.is_connected():
-            voice_client = ctx.voice_client
-        else:
-            await ctx.voice_client.disconnect(force=True)
+    # Jeśli bot już siedzi na kanale, użyj tego połączenia zamiast łączyć od nowa!
+    voice_client = ctx.voice_client
+    if not voice_client:
+        try:
             voice_client = await channel.connect(timeout=60.0, reconnect=True)
-    else:
-        voice_client = await channel.connect(timeout=60.0, reconnect=True)
+        except asyncio.TimeoutError:
+            # Jeśli po 60s połączenie nadal wisi w tle, poczekaj 12s aż Discord je dokończy
+            await asyncio.sleep(12)
+            voice_client = ctx.voice_client
+            if not voice_client:
+                await ctx.send("❌ Discord zbyt długo łączy z kanałem głosowym. Spróbuj wpisać `!graj` jeszcze raz za chwilę.")
+                return
 
     FFMPEG_OPTIONS = {
         'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -headers "User-Agent: Mozilla/5.0\r\n"',
